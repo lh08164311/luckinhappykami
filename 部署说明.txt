@@ -21,3 +21,30 @@ npm run init-db
 启动选项会自动选择 npm run dev命令
 
 5173端口
+
+
+
+
+设置国内镜像源
+npm config set registry https://registry.npmmirror.com
+
+执行 install.sh
+执行 start.sh
+初始化密码 admin123
+
+如果启动时旧的项目在 跑 那么要先停止旧的项目
+pm2 delete luckinhappykami
+然后在 执行start.sh
+
+如果系统的 第三方系统对接 卡密系统api 密钥不对可以使用如下命令
+cd /www/wwwroot/kamixinban1223/luckinhappykami
+node -e "
+const sqlite3=require('sqlite3');
+const db=new sqlite3.Database('data/luckinhappykami.db');
+db.run('UPDATE api_keys SET api_key=? WHERE key_name=?',['WLM8T1RAR8XR3HKGTF15098DRJCI4SUU','测试密钥'],function(e){
+  if(e) throw e;
+  console.log('changed:',this.changes);
+  db.get('SELECT id,key_name,api_key FROM api_keys',(e2,r)=>console.log(r));
+  db.close();
+});
+"

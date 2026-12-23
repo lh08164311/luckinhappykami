@@ -130,8 +130,16 @@ main() {
 
     echo "This may take a few minutes..."
     if ! npm install; then
-        print_error "Failed to install dependencies"
+        print_error "Failed to install backend dependencies"
         exit 1
+    fi
+
+    if [ -f "frontend/package.json" ]; then
+        echo "Installing frontend dependencies..."
+        if ! (cd frontend && npm install); then
+            print_error "Failed to install frontend dependencies"
+            exit 1
+        fi
     fi
 
     print_success "Dependencies installed successfully"
