@@ -105,6 +105,25 @@ export const verifyCard = async (req: Request, res: Response) => {
       });
     }
 
+    // 校验卡密所属分组与设备ID中的分组标识（未分组的历史卡密跳过校验）
+    if (card.group_code) {
+      const group = await dbGet('SELECT status FROM card_groups WHERE code = ?', [card.group_code]);
+      if (!group || group.status != 1) {
+        return res.status(403).json({
+          code: 9,
+          message: '卡密所属分组不存在或已停用',
+          data: {}
+        });
+      }
+      if (!device_id.endsWith('-' + card.group_code)) {
+        return res.status(403).json({
+          code: 8,
+          message: '卡密分组与设备分组不匹配',
+          data: {}
+        });
+      }
+    }
+
     // 检查时间卡密是否过期（存储的是北京时间，用互逆函数解析，不依赖服务器时区）
     if (card.card_type == 'time' && card.expire_time) {
       const now = new Date();
@@ -155,6 +174,7 @@ export const verifyCard = async (req: Request, res: Response) => {
               message: '验证成功，剩余次数：' + remaining,
               data: {
                 card_key: card.card_key,
+                group_code: card.group_code,
                 status: 1,
                 use_time: card.use_time,
                 expire_time: card.expire_time,
@@ -172,6 +192,7 @@ export const verifyCard = async (req: Request, res: Response) => {
               message: '验证成功(重复验证)',
               data: {
                 card_key: card.card_key,
+                group_code: card.group_code,
                 status: 1,
                 use_time: card.use_time,
                 expire_time: card.expire_time,
@@ -205,6 +226,7 @@ export const verifyCard = async (req: Request, res: Response) => {
             message: '验证成功 (重新绑定设备)',
             data: {
               card_key: card.card_key,
+              group_code: card.group_code,
               status: 1,
               use_time: use_time,
               expire_time: expire_time,
@@ -252,6 +274,7 @@ export const verifyCard = async (req: Request, res: Response) => {
           message: '验证成功',
           data: {
             card_key: card.card_key,
+            group_code: card.group_code,
             status: 1,
             use_time: nowBeijing(),
             expire_time: expire_time,
@@ -274,6 +297,7 @@ export const verifyCard = async (req: Request, res: Response) => {
           message: '验证成功，剩余次数：' + remaining,
           data: {
             card_key: card.card_key,
+            group_code: card.group_code,
             status: 1,
             use_time: nowBeijing(),
             card_type: 'count',
@@ -299,7 +323,7 @@ export const verifyCard = async (req: Request, res: Response) => {
 // 生成卡密
 export const generateCards = async (req: Request, res: Response) => {
   try {
-    const { count, card_type, duration, total_count, allow_reverify } = req.body;
+    const { count, card_type, duration, total_count, allow_reverify, group_code } = req.body;
 
     if (!count || count < 1 || count > 1000) {
       return res.status(400).json({
@@ -308,9 +332,21 @@ export const generateCards = async (req: Request, res: Response) => {
       });
     }
 
+    const resolvedGroupCode = typeof group_code === 'string' && group_code.trim()
+      ? group_code.trim()
+      : 'puhuo';
+    const group = await dbGet('SELECT status FROM card_groups WHERE code = ?', [resolvedGroupCode]);
+    if (!group || group.status != 1) {
+      return res.status(400).json({
+        code: 400,
+        message: '分组标识不存在或已停用',
+      });
+    }
+
     const cards: Array<{
       card_key: string;
       encrypted_key: string;
+      group_code: string;
       card_type: string;
       duration: number | null;
       total_count: number | null;
@@ -344,6 +380,7 @@ export const generateCards = async (req: Request, res: Response) => {
       cards.push({
         card_key: cardKey,
         encrypted_key: encryptedKey,
+        group_code: resolvedGroupCode,
         card_type: card_type || 'time',
         duration: card_type === 'time' ? (duration || 30) : null,
         total_count: card_type === 'count' ? (total_count || 100) : null,
@@ -361,15 +398,16 @@ export const generateCards = async (req: Request, res: Response) => {
 
         const stmt = db.prepare(`
           INSERT INTO cards (
-            card_key, encrypted_key, card_type, duration, total_count,
+            card_key, encrypted_key, group_code, card_type, duration, total_count,
             remaining_count, allow_reverify, create_time
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         `);
 
         for (const card of cards) {
           stmt.run([
             card.card_key,
             card.encrypted_key,
+            card.group_code,
             card.card_type,
             card.duration,
             card.total_count,
@@ -398,6 +436,7 @@ export const generateCards = async (req: Request, res: Response) => {
       data: {
         cards: cards.map(card => ({
           card_key: card.card_key,
+          group_code: card.group_code,
           card_type: card.card_type,
           duration: card.duration,
           total_count: card.total_count,
@@ -418,7 +457,7 @@ export const generateCards = async (req: Request, res: Response) => {
 // 获取卡密列表
 export const getCards = async (req: Request, res: Response) => {
   try {
-    const { page = 1, limit = 20, status, card_type, search } = req.query;
+    const { page = 1, limit = 20, status, card_type, search, group_code } = req.query;
 
     let whereClause = '1=1';
     const params: any[] = [];
@@ -431,6 +470,11 @@ export const getCards = async (req: Request, res: Response) => {
     if (card_type) {
       whereClause += ' AND card_type = ?';
       params.push(card_type);
+    }
+
+    if (group_code) {
+      whereClause += ' AND group_code = ?';
+      params.push(group_code);
     }
 
     if (search) {
@@ -783,6 +827,14 @@ export const updateDevice = async (req: Request, res: Response) => {
       return res.status(404).json({
         code: 404,
         message: '卡密不存在',
+      });
+    }
+
+    // 分组卡密的设备ID必须以对应分组标识结尾
+    if (card.group_code && !device_id.trim().endsWith('-' + card.group_code)) {
+      return res.status(400).json({
+        code: 400,
+        message: `设备ID须以 -${card.group_code} 结尾`,
       });
     }
 

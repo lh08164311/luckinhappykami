@@ -5,6 +5,18 @@ export interface ApiResponse<T = any> {
   data?: T;
 }
 
+// 分组相关类型
+export interface CardGroup {
+  id: number;
+  code: string;
+  name?: string;
+  description?: string;
+  status: number;
+  card_count?: number;
+  create_time: Date;
+  update_time: Date;
+}
+
 // 卡密相关类型
 export interface Card {
   id: number;
@@ -22,6 +34,7 @@ export interface Card {
   expire_time?: Date;
   create_time: Date;
   remark?: string;
+  group_code?: string | null;
 }
 
 export enum CardStatus {
@@ -120,6 +133,7 @@ export interface GenerateCardsRequest {
   duration?: number;
   total_count?: number;
   allow_reverify: boolean;
+  group_code?: string;
 }
 
 export interface LoginRequest {
@@ -136,6 +150,7 @@ export interface CardFilters extends PaginationParams {
   status?: CardStatus;
   card_type?: CardType;
   search?: string;
+  group_code?: string;
 }
 
 // 统计相关类型

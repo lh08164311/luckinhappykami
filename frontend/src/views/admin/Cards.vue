@@ -10,7 +10,7 @@
 
       <!-- 操作栏 -->
       <div class="toolbar">
-        <el-button type="primary" @click="showGenerateDialog = true">
+        <el-button type="primary" @click="openGenerateDialog">
           <i-ep-plus />
           生成卡密
         </el-button>
@@ -38,6 +38,16 @@
             <el-select v-model="filters.card_type" placeholder="选择类型" clearable>
               <el-option label="时间卡密" value="time" />
               <el-option label="次数卡密" value="count" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="分组">
+            <el-select v-model="filters.group_code" placeholder="选择分组" clearable style="width: 150px">
+              <el-option
+                v-for="group in groups"
+                :key="group.code"
+                :label="group.name && group.name !== group.code ? `${group.name} (${group.code})` : group.code"
+                :value="group.code"
+              />
             </el-select>
           </el-form-item>
           <el-form-item>
@@ -95,6 +105,12 @@
         <el-table-column prop="card_type" label="类型" width="100">
           <template #default="scope">
             {{ scope.row.card_type === 'time' ? '时间卡密' : '次数卡密' }}
+          </template>
+        </el-table-column>
+        <el-table-column prop="group_code" label="分组标识" width="120">
+          <template #default="scope">
+            <el-tag v-if="scope.row.group_code" size="small">{{ scope.row.group_code }}</el-tag>
+            <span v-else class="no-device">未分组</span>
           </template>
         </el-table-column>
         <el-table-column label="有效期/次数" min-width="150">
@@ -242,6 +258,18 @@
           </el-radio-group>
         </el-form-item>
 
+        <el-form-item label="分组标识" prop="group_code">
+          <el-select v-model="generateForm.group_code" placeholder="请选择分组" style="width: 100%">
+            <el-option
+              v-for="group in enabledGroups"
+              :key="group.code"
+              :label="group.name && group.name !== group.code ? `${group.name} (${group.code})` : group.code"
+              :value="group.code"
+            />
+          </el-select>
+          <div class="form-tip">该卡密只能被设备ID以 -{{ generateForm.group_code || '分组标识' }} 结尾的分组软件使用</div>
+        </el-form-item>
+
         <el-form-item
           v-if="generateForm.card_type === 'time'"
           label="使用时长"
@@ -347,9 +375,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { cardAPI, settingsAPI } from '@/services/api'
+import { cardAPI, settingsAPI, groupAPI } from '@/services/api'
 import type { FormInstance } from 'element-plus'
 import * as XLSX from 'xlsx'
 import { saveAs } from 'file-saver'
@@ -368,6 +396,15 @@ interface Card {
   use_time?: string
   expire_time?: string
   create_time: string
+  group_code?: string | null
+}
+
+interface Group {
+  id: number
+  code: string
+  name?: string
+  status: number
+  card_count?: number
 }
 
 // 响应式数据
@@ -383,9 +420,13 @@ const currentCard = ref<Card | null>(null)
 
 const cards = ref<Card[]>([])
 
+const groups = ref<Group[]>([])
+const enabledGroups = computed(() => groups.value.filter(group => group.status === 1))
+
 const filters = reactive({
   status: undefined,
   card_type: undefined,
+  group_code: undefined as string | undefined,
   search: ''
 })
 
@@ -400,7 +441,8 @@ const generateForm = reactive({
   card_type: 'time',
   duration: 30,
   total_count: 100,
-  allow_reverify: true
+  allow_reverify: true,
+  group_code: ''
 })
 
 const generateRules = {
@@ -410,6 +452,9 @@ const generateRules = {
   ],
   card_type: [
     { required: true, message: '请选择卡密类型', trigger: 'change' }
+  ],
+  group_code: [
+    { required: true, message: '请选择分组', trigger: 'change' }
   ]
 }
 
@@ -433,6 +478,7 @@ const loadCards = async () => {
       limit: pagination.limit,
       status: filters.status,
       card_type: filters.card_type,
+      group_code: filters.group_code,
       search: filters.search
     })
 
@@ -579,6 +625,25 @@ const unbindDevice = async (card: Card) => {
   }
 }
 
+const loadGroups = async () => {
+  try {
+    const response = await groupAPI.getGroups()
+    if (response.data.code === 0) {
+      groups.value = response.data.data.groups
+      if (!generateForm.group_code && enabledGroups.value.length > 0) {
+        generateForm.group_code = enabledGroups.value[0].code
+      }
+    }
+  } catch (error) {
+    console.error('加载分组失败:', error)
+  }
+}
+
+const openGenerateDialog = () => {
+  loadGroups()
+  showGenerateDialog.value = true
+}
+
 const generateCards = async () => {
   if (!generateFormRef.value) return
 
@@ -592,7 +657,8 @@ const generateCards = async () => {
       card_type: generateForm.card_type as 'time' | 'count',
       duration: generateForm.card_type === 'time' ? generateForm.duration : undefined,
       total_count: generateForm.card_type === 'count' ? generateForm.total_count : undefined,
-      allow_reverify: generateForm.allow_reverify
+      allow_reverify: generateForm.allow_reverify,
+      group_code: generateForm.group_code
     })
 
     if (response.data.code === 0) {
@@ -631,6 +697,7 @@ const exportCards = async () => {
     const excelData = exportCards.map(card => ({
       'ID': card.id,
       '卡密': card.card_key,
+      '分组标识': card.group_code || '未分组',
       '状态': getStatusText(card.status),
       '类型': card.card_type === 'time' ? '时间卡密' : '次数卡密',
       '有效期/次数': card.card_type === 'time'
@@ -650,6 +717,7 @@ const exportCards = async () => {
     const colWidths = [
       { wch: 8 },  // ID
       { wch: 25 }, // 卡密
+      { wch: 12 }, // 分组标识
       { wch: 8 },  // 状态
       { wch: 10 }, // 类型
       { wch: 15 }, // 有效期/次数
@@ -807,6 +875,7 @@ const loadSettings = async () => {
 // 生命周期
 onMounted(() => {
   loadSettings()
+  loadGroups()
   loadCards()
 })
 </script>

@@ -37,6 +37,24 @@ async function initializeDatabase() {
       )
     `);
 
+    // 创建分组表
+    await dbRun(`
+      CREATE TABLE IF NOT EXISTS card_groups (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        code TEXT NOT NULL UNIQUE COLLATE NOCASE,
+        name TEXT,
+        description TEXT,
+        status INTEGER DEFAULT 1,
+        create_time DATETIME DEFAULT (datetime('now','+8 hours')),
+        update_time DATETIME DEFAULT (datetime('now','+8 hours'))
+      )
+    `);
+
+    // 预置默认分组，保证已有客户端（device_id 以 -puhuo 结尾）可用
+    await dbRun(
+      "INSERT OR IGNORE INTO card_groups (code, name, status) VALUES ('puhuo', 'puhuo', 1)"
+    );
+
     // 创建卡密表
     await dbRun(`
       CREATE TABLE IF NOT EXISTS cards (
@@ -54,9 +72,20 @@ async function initializeDatabase() {
         use_time DATETIME,
         expire_time DATETIME,
         create_time DATETIME DEFAULT (datetime('now','+8 hours')),
-        remark TEXT
+        remark TEXT,
+        group_code TEXT
       )
     `);
+
+    // 兼容已有数据库：幂等添加 group_code 列并回填带 -puhuo 后缀的历史卡密
+    const cardColumns = await dbAll('PRAGMA table_info(cards)');
+    if (!cardColumns.some((col: any) => col.name === 'group_code')) {
+      console.log('迁移 cards 表：添加 group_code 列...');
+      await dbRun('ALTER TABLE cards ADD COLUMN group_code TEXT');
+    }
+    await dbRun(
+      "UPDATE cards SET group_code = 'puhuo' WHERE group_code IS NULL AND device_id IS NOT NULL AND substr(device_id, -length('-puhuo')) = '-puhuo'"
+    );
 
     // 创建API密钥表
     await dbRun(`
@@ -158,6 +187,11 @@ async function initializeDatabase() {
     await dbRun('CREATE INDEX IF NOT EXISTS idx_cards_create_time ON cards(create_time)');
     await dbRun('CREATE INDEX IF NOT EXISTS idx_cards_status_type ON cards(status, card_type)');
     await dbRun('CREATE INDEX IF NOT EXISTS idx_cards_device_status ON cards(device_id, status)');
+    await dbRun('CREATE INDEX IF NOT EXISTS idx_cards_group_code ON cards(group_code)');
+    await dbRun('CREATE INDEX IF NOT EXISTS idx_cards_group_status ON cards(group_code, status)');
+
+    // 分组表索引
+    await dbRun('CREATE INDEX IF NOT EXISTS idx_card_groups_status ON card_groups(status)');
 
     // API密钥表索引
     await dbRun('CREATE INDEX IF NOT EXISTS idx_api_keys_api_key ON api_keys(api_key)');

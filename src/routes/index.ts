@@ -28,6 +28,13 @@ import {
   updateSetting,
   deleteSetting
 } from '../controllers/settingsController';
+import {
+  getGroups,
+  createGroup,
+  updateGroup,
+  updateGroupStatus,
+  deleteGroup
+} from '../controllers/groupController';
 import { getStats, getUsageTrends } from '../controllers/statsController';
 import { login, changePassword } from '../middleware/auth';
 import { authenticate } from '../middleware/auth';
@@ -83,6 +90,13 @@ router.post('/admin/settings', updateSettings); // 更新系统设置
 router.get('/admin/settings/:name', getSetting); // 获取单个设置
 router.put('/admin/settings/:name', updateSetting); // 更新单个设置
 router.delete('/admin/settings/:name', deleteSetting); // 删除设置
+
+// 分组管理路由
+router.get('/admin/groups', getGroups); // 获取分组列表
+router.post('/admin/groups', createGroup); // 新增分组
+router.put('/admin/groups/:id', updateGroup); // 更新分组
+router.post('/admin/groups/:id/status', updateGroupStatus); // 启停分组
+router.delete('/admin/groups/:id', deleteGroup); // 删除分组
 
 // 统计相关路由
 router.get('/admin/stats', getStats); // 获取统计数据

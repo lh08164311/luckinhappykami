@@ -29,6 +29,28 @@ npm run init-db
 npm config set registry https://registry.npmmirror.com
 
 执行 install.sh
+安装完成后 把 /Users/lihao/Documents/GitHub/luckinhappykami/frontend/dist 前端页面部署到 html nginx中
+部署的前端站点需要添加 后端接口代理如下
+        # === 新增：API 反向代理到 Node.js 后端 ===
+    location /api {
+        proxy_pass http://127.0.0.1:3001;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection 'upgrade';
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_cache_bypass $http_upgrade;
+
+        # 超时设置
+        proxy_connect_timeout 60s;
+        proxy_send_timeout 60s;
+        proxy_read_timeout 60s;
+    }
+    
+
+
 执行 start.sh
 初始化密码 admin123
 

@@ -78,6 +78,9 @@
             <el-descriptions-item label="卡密类型">
               {{ verifyResult.data.card_type === 'time' ? '时间卡密' : '次数卡密' }}
             </el-descriptions-item>
+            <el-descriptions-item v-if="verifyResult.data.group_code" label="分组标识">
+              <el-tag size="small" type="primary">{{ verifyResult.data.group_code }}</el-tag>
+            </el-descriptions-item>
             <el-descriptions-item label="设备ID">
               <el-tag size="small">{{ verifyResult.data.device_id }}</el-tag>
             </el-descriptions-item>
@@ -117,6 +120,7 @@
             <ul>
               <li>每个卡密只能绑定一个设备使用</li>
               <li>设备ID应该是设备的唯一标识，建议使用硬件信息生成</li>
+              <li>分组卡密的设备ID须以 <code>-分组标识</code> 结尾（如 <code>df_xxx-puhuo</code>），跨分组验证会被拒绝</li>
               <li>卡密类型分为时间卡密和次数卡密两种</li>
               <li>时间卡密验证后会计算到期时间</li>
               <li>次数卡密验证后会消耗一次使用次数</li>
@@ -149,6 +153,7 @@ interface VerifyResponse {
     total_count?: number
     device_id: string
     allow_reverify: boolean
+    group_code?: string | null
   }
 }
 

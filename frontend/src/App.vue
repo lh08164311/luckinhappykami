@@ -61,6 +61,7 @@
                   <span>管理中心</span>
                 </template>
                 <el-menu-item index="/admin/cards">卡密管理</el-menu-item>
+                <el-menu-item index="/admin/groups">分组管理</el-menu-item>
                 <el-menu-item index="/admin/stats">数据统计</el-menu-item>
                 <el-menu-item index="/admin/settings">系统设置</el-menu-item>
                 <el-menu-item index="/admin/api">API接口</el-menu-item>

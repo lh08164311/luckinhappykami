@@ -54,6 +54,7 @@ export const cardAPI = {
     duration?: number;
     total_count?: number;
     allow_reverify?: boolean;
+    group_code?: string;
   }) => api.post('/admin/cards/generate', data),
 
   getCards: (params: {
@@ -62,6 +63,7 @@ export const cardAPI = {
     status?: number;
     card_type?: string;
     search?: string;
+    group_code?: string;
   }) => api.get('/admin/cards', { params }),
 
   deleteCard: (id: number) =>
@@ -87,6 +89,21 @@ export const cardAPI = {
 
   updateDevice: (id: number, deviceId: string) =>
     api.post(`/admin/cards/${id}/update-device`, { device_id: deviceId }),
+};
+
+export const groupAPI = {
+  getGroups: (params?: { status?: number }) => api.get('/admin/groups', { params }),
+
+  createGroup: (data: { code: string; name?: string; description?: string }) =>
+    api.post('/admin/groups', data),
+
+  updateGroup: (id: number, data: { name?: string; description?: string }) =>
+    api.put(`/admin/groups/${id}`, data),
+
+  updateGroupStatus: (id: number, status: 0 | 1) =>
+    api.post(`/admin/groups/${id}/status`, { status }),
+
+  deleteGroup: (id: number) => api.delete(`/admin/groups/${id}`),
 };
 
 export const apiKeyAPI = {

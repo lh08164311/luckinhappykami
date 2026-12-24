@@ -25,6 +25,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '卡密管理', requiresAuth: true }
       },
       {
+        path: 'groups',
+        name: 'AdminGroups',
+        component: () => import('@/views/admin/Groups.vue'),
+        meta: { title: '分组管理', requiresAuth: true }
+      },
+      {
         path: 'stats',
         name: 'AdminStats',
         component: () => import('@/views/admin/Stats.vue'),
